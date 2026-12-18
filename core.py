@@ -3,6 +3,7 @@ import xml.etree.ElementTree as ET
 import requests
 import subprocess
 import json
+from concurrent.futures import ThreadPoolExecutor
 
 from dotenv import load_dotenv
 from pathlib import Path
@@ -21,12 +22,16 @@ load_dotenv()
 TMP_DIR = Path("tmp")
 TMP_DIR.mkdir(exist_ok=True)
 
+# 每段音訊長度（秒）與 Whisper 並行數
+CHUNK_SECONDS = 600
+WHISPER_WORKERS = 5
+
 # 初始化 OpenAI
 client = OpenAI()
 
 # 初始化 Chat LLM
 llm = init_chat_model(
-    model="gpt-4",
+    model="gpt-4o-mini",
     model_provider="openai"
 )
 
@@ -95,23 +100,29 @@ def download_and_split_mp3(mp3_url: str):
 
     print("Downloading:", mp3_url)
 
-    audio = requests.get(mp3_url).content
+    # 清除上一次的殘留檔案，避免舊 chunk 混入
+    for old in episode_dir.glob("chunk_*.mp3"):
+        old.unlink()
 
-    with open(audio_path, "wb") as f:
-        f.write(audio)
+    # 串流寫檔，避免整個 mp3 載入記憶體
+    with requests.get(mp3_url, stream=True, timeout=60) as resp:
+        resp.raise_for_status()
+        with open(audio_path, "wb") as f:
+            for block in resp.iter_content(chunk_size=1024 * 1024):
+                f.write(block)
 
     print("Splitting audio with ffmpeg...")
 
     cmd = [
-        "ffmpeg",
+        "ffmpeg", "-y", "-loglevel", "error",
         "-i", str(audio_path),
         "-f", "segment",
-        "-segment_time", "60",
+        "-segment_time", str(CHUNK_SECONDS),
         "-c", "copy",
         str(episode_dir / "chunk_%03d.mp3")
     ]
 
-    subprocess.run(cmd)
+    subprocess.run(cmd, check=True)
 
     files = sorted(episode_dir.glob("chunk_*.mp3"))
 
@@ -126,18 +137,17 @@ def whisper_stt_from_episode():
 
     files = sorted(episode_dir.glob("chunk_*.mp3"))
 
-    transcripts = []
-
-    for file in files:
+    def transcribe(file):
         print("Transcribing:", file)
-
         with open(file, "rb") as f:
-            transcript = client.audio.transcriptions.create(
+            return client.audio.transcriptions.create(
                 model="whisper-1",
                 file=f
-            )
+            ).text
 
-        transcripts.append(transcript.text)
+    # 並行轉文字，map 會保持原本的順序
+    with ThreadPoolExecutor(max_workers=WHISPER_WORKERS) as pool:
+        transcripts = list(pool.map(transcribe, files))
 
     full_text = "\n".join(transcripts)
 
@@ -199,8 +209,13 @@ Episode 內容：
     response = llm.invoke([HumanMessage(content=prompt)])
     text = response.content
 
+    # 移除模型可能加上的 ```json 程式碼區塊
+    cleaned = text.strip()
+    if cleaned.startswith("```"):
+        cleaned = cleaned.strip("`").removeprefix("json").strip()
+
     try:
-        result = json.loads(text)
+        result = json.loads(cleaned)
     except json.JSONDecodeError:
         result = {"summary": text, "key_points": []}
 
