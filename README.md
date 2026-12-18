@@ -35,7 +35,7 @@ RSS Feed URL
      │
      ▼
 ┌─────────────────────┐
-│   STT（並行 15 路）  │  gpt-4o-mini-transcribe — 語音轉文字  
+│   STT（並行處理）     │  gpt-4o-mini-transcribe — 語音轉文字  
 └─────────────────────┘
      │
      ▼
