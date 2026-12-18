@@ -70,3 +70,48 @@ RSS Feed URL
 | Embedding | OpenAI text-embedding-3-small |
 | Vector Store | Pinecone                      |
 | LLM / Agent | LangChain + OpenAI GPT-4      |
+
+---
+## 🚀 執行方式
+
+### 1. 前置需求
+- Python >= 3.11
+- [uv](https://docs.astral.sh/uv/)
+- FFmpeg（macOS：`brew install ffmpeg`）
+- Pinecone Index（Dimension 設為 `1536`，對應 `text-embedding-3-small`）
+
+### 2. 設定環境變數
+在專案根目錄建立 `.env`：
+```
+OPENAI_API_KEY=sk-...
+PINECONE_API_KEY=pcsk_...
+INDEX_NAME=你的pinecone-index名稱
+```
+
+### 3. 安裝依賴
+```bash
+uv sync
+```
+
+### 4. 啟動 Server
+```bash
+uv run uvicorn api:app --port 8000
+```
+開發時可加 `--reload`，修改程式碼後會自動重啟：
+```bash
+uv run uvicorn api:app --reload --port 8000
+```
+
+### 5. 關閉 Server
+- 在執行 Server 的終端機按 `Ctrl + C`
+- 若在背景執行，可用：
+```bash
+kill $(lsof -ti :8000)
+```
+
+### 6. 使用 API
+- 互動式文件：http://localhost:8000/docs
+- `GET /podcast?rss_url=<RSS網址>`：取得 Episode 列表
+- `POST /analyze?mp3_url=<mp3網址>`：分析單集，回傳摘要與重點
+
+> ⚠️ `/analyze` 開始時會清空 `INDEX_NAME` 指定的 Pinecone Index，請使用專用的 Index。
