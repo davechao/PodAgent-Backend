@@ -117,26 +117,6 @@ kill $(lsof -ti :8000)
 > ⚠️ `/analyze` 開始時會清空 `INDEX_NAME` 指定的 Pinecone Index，請使用專用的 Index。
 
 ---
-## ⚡ 效能
-
-`POST /analyze` 分析約 30 分鐘的集數，本機約 15 秒，雲端（Render）約 18 秒。
-
-| 步驟 | 優化前 | 優化後 |
-|------|--------|--------|
-| 語音轉文字 | 約 34 秒（1 分鐘一段、依序處理） | 約 4 秒 |
-| 總計 | 約 44 到 58 秒 | 約 15 秒 |
-
-優化做法（設定在 `core.py` 最上方）：
-- `CHUNK_SECONDS = 120`：音訊切成 2 分鐘一段
-- `WHISPER_WORKERS = 15`：同時送出 15 個轉文字請求，結果依原順序合併
-- 轉文字模型改用 `gpt-4o-mini-transcribe`，摘要模型改用 `gpt-4o-mini`
-- MP3 以串流方式寫檔，並在每次分析前清除舊的 chunk 檔
-
-`api.py` 會在 log 輸出各步驟耗時（搜尋 `[timing]`），方便找出瓶頸。
-
-> 若遇到 OpenAI `429` 速率限制錯誤，請調低 `WHISPER_WORKERS`。集數越長，時間大致成正比增加。
-
----
 ## ☁️ 雲端部署（Render）
 
 專案內附 `Dockerfile`（含 FFmpeg），可直接部署到 Render：
