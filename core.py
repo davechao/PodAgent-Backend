@@ -23,8 +23,8 @@ TMP_DIR = Path("tmp")
 TMP_DIR.mkdir(exist_ok=True)
 
 # 每段音訊長度（秒）與 Whisper 並行數
-CHUNK_SECONDS = 600
-WHISPER_WORKERS = 5
+CHUNK_SECONDS = 120
+WHISPER_WORKERS = 15
 
 # 初始化 OpenAI
 client = OpenAI()
@@ -141,7 +141,7 @@ def whisper_stt_from_episode():
         print("Transcribing:", file)
         with open(file, "rb") as f:
             return client.audio.transcriptions.create(
-                model="whisper-1",
+                model="gpt-4o-mini-transcribe",
                 file=f
             ).text
 
